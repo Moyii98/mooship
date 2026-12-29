@@ -56,12 +56,23 @@ const SESI=Date.now();let pos=0,mau=0,mundur=0;history.replaceState({s:SESI,n:0}
 function samakan(){if(mundur)return;if(mau>pos)while(pos<mau)history.pushState({s:SESI,n:++pos},'');else if(mau<pos){mundur=1;history.go(mau-pos)}}
 addEventListener('popstate',e=>{const t=e.state;if(!t||t.s!==SESI)return history.back();const lama=pos;pos=t.n;if(mundur){mundur=0;return samakan()}
 if(pos<lama){const w=depan?depan.contentWindow:hub&&hub.w,o=depan?ORI:hub&&hub.o;if(w)w.postMessage({mooship:'kembali'},o)}else samakan()});
+/* Notifikasi: izin diminta lewat tombol di halaman ini sendiri. Alamatnya hanya dikirim ke Apps Script pemilik. */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+function notif(kunci,w,o){const balas=x=>w.postMessage({mooship:'notif-hasil',...x},o);
+if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return balas({e:'Browser ini tidak mendukung notifikasi. Pasang Mooship lewat Chrome.'});
+if(Notification.permission=='denied')return balas({e:'Notifikasi Mooship diblokir. Buka pengaturan aplikasi atau situs di HP, lalu izinkan notifikasi.'});
+const jalan=async()=>{bar();try{if(await Notification.requestPermission()!='granted')return balas({e:'Izin notifikasi belum diberikan.'});
+await navigator.serviceWorker.register('sw.js');const r=await navigator.serviceWorker.ready,b=Uint8Array.from(atob(kunci.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let s=await r.pushManager.getSubscription();if(s){const k=new Uint8Array(s.options.applicationServerKey||[]);if(k.length!=b.length||k.some((x,i)=>x!=b[i])){await s.unsubscribe();s=null}}
+s=s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b});balas({sub:s.toJSON()})}catch(e){balas({e:/push service|AbortError/i.test(e.name+e.message)?'Browser menolak layanan notifikasi. Di Brave: Setelan > Privasi > nyalakan "Use Google services for push messaging".':'Notifikasi gagal: '+e.message})}};
+Notification.permission=='granted'?jalan():bar('Izinkan Mooship mengirim notifikasi ke perangkat ini?',['Izinkan',jalan],['Nanti',()=>bar()])}
 const dariGoogle=e=>{if(!google_||!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin))return false;for(let w=e.source,i=0;w&&i<5;i++){if(w===google_.contentWindow)return true;if(w===w.parent)return false;w=w.parent}return false};
 addEventListener('message',e=>{const d=e.data,lokal=depan&&e.source===depan.contentWindow&&e.origin===ORI;if(!lokal&&!dariGoogle(e))return;
 if(/^mooship-tema-(gelap|terang)$/.test(d))return void((lokal||!depan)&&warna(d.slice(13)));
 if(d==='mooship-siap'){if(!depan)clearTimeout(jam);$('tutup').hidden=true;return}
 if(!d||!d.mooship)return;
 if(d.mooship=='dalam'&&(lokal||!depan)&&d.n>=0&&d.n<5){mau=d.n;return samakan()}
+if(d.mooship=='notif'&&(lokal||!depan)&&/^[\w-]{80,100}$/.test(d.kunci))return notif(d.kunci,e.source,e.origin);
 if(lokal){if(d.mooship=='panggil')hub?kirim(d):gagal?jawab(d.id,{e:putus}):antre.push(d);return}
 if(d.mooship=='halo'){hub={w:e.source,o:e.origin};if(depan){clearTimeout(jam);bar()}hub.w.postMessage({mooship:depan?'jembatan':'tampil'},hub.o);antre.splice(0).forEach(kirim);
 const h=hub;setTimeout(()=>{if(hub===h){const x=salinan();h.w.postMessage({mooship:'versi',sidik:x?x.sidik:''},h.o)}},4000)}
