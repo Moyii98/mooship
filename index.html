@@ -10,7 +10,8 @@
 body{background:var(--b);color:var(--t);font:500 16px/1.45 system-ui,sans-serif;overflow:hidden}
 [hidden]{display:none!important}
 #app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-iframe{display:block;width:100%;height:100%;border:0}
+iframe{display:block;width:100%;height:100%;border:0}iframe.j{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+#bar{position:fixed;z-index:3;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:560px;margin:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 14px;border-radius:18px;background:var(--k);box-shadow:0 0 0 1px var(--g),0 10px 28px rgba(0,0,0,.35);font-size:14px}#bar span{flex:1 1 200px}#bar button{min-height:44px;padding:0 14px;font-size:14px;border-radius:12px}
 #tutup,#isi{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:var(--b);text-align:center}
 #isi form{display:grid;gap:14px;width:min(420px,calc(100vw - 48px));text-align:left}
 h1{margin:0;font-size:28px;letter-spacing:-.03em}p{margin:0;color:var(--m);max-width:36ch}
@@ -22,6 +23,7 @@ button{background:var(--t);color:var(--b);font-weight:700;cursor:pointer}button.
 <div id="app" hidden></div>
 <div id="tutup" hidden role="status"><img src="ikon-192.png" width="84" height="84" alt=""><h1>Mooship</h1><p id="ket">Membuka Mooship</p>
 <button class="t" id="ulang" hidden>Coba lagi</button><button id="langsung" hidden>Buka lewat halaman Google</button><button id="ganti" hidden>Ganti link</button></div>
+<div id="bar" hidden role="status"><span id="bk"></span><button class="t" id="b1"></button><button id="b2"></button></div>
 <div id="isi" hidden><form id="fm"><h1>Mooship</h1><label for="u">Tempel link Mooship kamu. Cukup sekali di perangkat ini.</label>
 <input id="u" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" required><p class="e" id="salah" role="alert"></p><button>Simpan dan buka</button></form></div>
 <script>
@@ -31,13 +33,43 @@ const baca=()=>{try{return localStorage.getItem('mooship-link')||ingat}catch(e){
 const simpan=v=>{ingat=v;try{v?localStorage.setItem('mooship-link',v):localStorage.removeItem('mooship-link')}catch(e){}};
 const warna=t=>{document.documentElement.classList.toggle('terang',t=='terang');document.querySelector('meta[name=theme-color]').content=t=='terang'?'#F1F2F4':'#0E1116';try{localStorage.setItem('mooship-tema',t)}catch(e){}};
 try{warna(localStorage.getItem('mooship-tema')||'gelap')}catch(e){warna('gelap')}
-function mulai(){const u=baca();clearTimeout(jam);$('app').replaceChildren();
+/* Tampilan dan data terakhir disimpan di perangkat ini, jadi langsung terbuka. Halaman Google dimuat di belakang sebagai penghubung. */
+const APP='mooship-app',DATA='mooship-data-1',ORI=location.origin;let depan,google_,hub,gagal,antre=[],tanya=new Map();
+const salinan=()=>{try{const x=JSON.parse(localStorage.getItem(APP));return x&&x.link==baca()&&/^<!DOCTYPE html>/i.test(x.html)?x:null}catch(e){return null}};
+const PERANTARA=`<script>window.MOO_LOKAL=1;(()=>{const P=${JSON.stringify(ORI)},T=new Map();let n=0;addEventListener('message',e=>{const d=e.data;if(e.source!==parent||e.origin!==P||!d||d.mooship!='jawab')return;const t=T.get(d.id);if(!t)return;T.delete(d.id);d.e!=null?t[1]({message:d.e}):t[0](d.v)});
+const mk=(y,t)=>new Proxy({},{get:(_,k)=>k=='withSuccessHandler'?f=>mk(f,t):k=='withFailureHandler'?f=>mk(y,f):(...a)=>{T.set(++n,[y||(()=>{}),t||(()=>{})]);parent.postMessage({mooship:'panggil',id:n,f:k,a},P)}});window.google={script:{run:mk()}}})()<\/script>`;
+const bar=(t,a,b)=>{$('bar').hidden=!t;if(!t)return;$('bk').textContent=t;[[$('b1'),a],[$('b2'),b]].forEach(([k,x])=>{k.hidden=!x;if(x){k.textContent=x[0];k.onclick=x[1]}})};
+const jawab=(id,x)=>depan&&depan.contentWindow&&depan.contentWindow.postMessage({mooship:'jawab',id,...x},ORI);
+const putus='Belum tersambung ke Google.';
+function kirim(d){tanya.set(d.id,1);hub.w.postMessage(d,hub.o)}
+function bukaGoogle(sembunyi){clearTimeout(jam);hub=null;gagal=0;tanya.clear();google_&&google_.remove();google_=document.createElement('iframe');google_.title=sembunyi?'Penghubung Google':'Mooship';google_.src=baca();if(sembunyi){google_.className='j';google_.tabIndex=-1;google_.setAttribute('aria-hidden','true')}$('app').append(google_);
+jam=setTimeout(()=>{if(depan){gagal=1;antre.splice(0).forEach(d=>jawab(d.id,{e:putus}));return bar('Belum tersambung ke Google. Yang tampil data terakhir, dan perubahan belum bisa disimpan.',['Coba lagi',()=>{bar();bukaGoogle(1);bukaDepan()}],['Buka lewat Google',()=>{location.href=baca()}])}
+$('ket').textContent='Belum terbuka. Pastikan browser ini login ke akun Google yang memasang Mooship, dan cookie pihak ketiga tidak diblokir.';for(const b of ['ulang','langsung','ganti'])$(b).hidden=false},25000)}
+function bukaDepan(){const x=salinan();antre=[];tanya.clear();depan&&depan.remove();depan=null;if(!x)return false;depan=document.createElement('iframe');depan.title='Mooship';depan.srcdoc=x.html.replace(/<head>/i,()=>'<head>'+PERANTARA);$('app').prepend(depan);return true}
+function mulai(){const u=baca();clearTimeout(jam);bar();$('app').replaceChildren();depan=google_=null;
 if(!POLA.test(u)){$('app').hidden=$('tutup').hidden=true;$('isi').hidden=false;$('u').focus();return}
 $('isi').hidden=true;$('app').hidden=$('tutup').hidden=false;$('ket').textContent='Membuka Mooship';for(const b of ['ulang','langsung','ganti'])$(b).hidden=true;
-const f=document.createElement('iframe');f.title='Mooship';f.src=u;$('app').append(f);
-jam=setTimeout(()=>{$('ket').textContent='Belum terbuka. Pastikan browser ini login ke akun Google yang memasang Mooship, dan cookie pihak ketiga tidak diblokir.';for(const b of ['ulang','langsung','ganti'])$(b).hidden=false},25000)}
-addEventListener('message',e=>{if(!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin))return;if(/^mooship-tema-(gelap|terang)$/.test(e.data))return warna(e.data.slice(13));if(e.data==='mooship-siap'){clearTimeout(jam);$('tutup').hidden=true}});
+bukaGoogle(bukaDepan())}
+/* Pesan hanya diterima dari tampilan di perangkat, atau dari halaman Google yang dibuka halaman ini sendiri. */
+/* Tombol kembali: tiap lapisan di dalam app punya satu catatan riwayat, jadi kembali menutup lapisan itu dulu, bukan keluar. */
+const SESI=Date.now();let pos=0,mau=0,mundur=0;history.replaceState({s:SESI,n:0},'');
+function samakan(){if(mundur)return;if(mau>pos)while(pos<mau)history.pushState({s:SESI,n:++pos},'');else if(mau<pos){mundur=1;history.go(mau-pos)}}
+addEventListener('popstate',e=>{const t=e.state;if(!t||t.s!==SESI)return history.back();const lama=pos;pos=t.n;if(mundur){mundur=0;return samakan()}
+if(pos<lama){const w=depan?depan.contentWindow:hub&&hub.w,o=depan?ORI:hub&&hub.o;if(w)w.postMessage({mooship:'kembali'},o)}else samakan()});
+const dariGoogle=e=>{if(!google_||!/^https:\/\/[\w-]+\.googleusercontent\.com$/.test(e.origin))return false;for(let w=e.source,i=0;w&&i<5;i++){if(w===google_.contentWindow)return true;if(w===w.parent)return false;w=w.parent}return false};
+addEventListener('message',e=>{const d=e.data,lokal=depan&&e.source===depan.contentWindow&&e.origin===ORI;if(!lokal&&!dariGoogle(e))return;
+if(/^mooship-tema-(gelap|terang)$/.test(d))return void((lokal||!depan)&&warna(d.slice(13)));
+if(d==='mooship-siap'){if(!depan)clearTimeout(jam);$('tutup').hidden=true;return}
+if(!d||!d.mooship)return;
+if(d.mooship=='dalam'&&(lokal||!depan)&&d.n>=0&&d.n<5){mau=d.n;return samakan()}
+if(lokal){if(d.mooship=='panggil')hub?kirim(d):gagal?jawab(d.id,{e:putus}):antre.push(d);return}
+if(d.mooship=='halo'){hub={w:e.source,o:e.origin};if(depan){clearTimeout(jam);bar()}hub.w.postMessage({mooship:depan?'jembatan':'tampil'},hub.o);antre.splice(0).forEach(kirim);
+const h=hub;setTimeout(()=>{if(hub===h){const x=salinan();h.w.postMessage({mooship:'versi',sidik:x?x.sidik:''},h.o)}},4000)}
+if(!hub||e.source!==hub.w)return;
+if(d.mooship=='jawab'&&tanya.delete(d.id))jawab(d.id,'e' in d?{e:d.e}:{v:d.v});
+if(d.mooship=='data'&&typeof d.v=='string')try{d.v?localStorage.setItem(DATA,d.v):localStorage.removeItem(DATA)}catch(x){}
+if(d.mooship=='app'&&/^[0-9a-f]{32}$/.test(d.sidik)&&typeof d.html=='string'){try{localStorage.setItem(APP,JSON.stringify({link:baca(),sidik:d.sidik,html:d.html}))}catch(x){return}if(depan)bar('Versi baru Mooship sudah siap.',['Pakai sekarang',()=>{bar();bukaDepan()}],['Nanti',()=>bar()])}});
 $('fm').addEventListener('submit',e=>{e.preventDefault();const v=$('u').value.trim();if(!POLA.test(v)){$('salah').textContent='Link-nya belum pas. Salin link yang berakhiran /exec.';return}$('salah').textContent='';simpan(v);mulai()});
-$('ulang').onclick=mulai;$('langsung').onclick=()=>{location.href=baca()};$('ganti').onclick=()=>{simpan('');mulai()};
+$('ulang').onclick=mulai;$('langsung').onclick=()=>{location.href=baca()};$('ganti').onclick=()=>{simpan('');try{localStorage.removeItem(APP);localStorage.removeItem(DATA)}catch(e){}mulai()};
 mulai();
 </script></body></html>
